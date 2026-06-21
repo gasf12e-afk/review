@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <!-- 針對 Safari 與 iOS 觸控優化，防止雙擊放大 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=no">
+    <!-- 隱藏 iOS Safari 頂部網址列與底部工具列（加到主畫面後生效） -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>營會檢討復盤轉盤</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-main: #ffffff;
+            --text-sub: #b3b3b3;
+            --spades: #5cb2ff;
+            --hearts: #ff6b6b;
+            --diamonds: #ffa630;
+            --clubs: #6bcb77;
+            --joker: #cc7aff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            /* 移除 Safari 點擊時的灰色高亮陰影 */
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            /* 針對 Safari 15+ 的滿版優化 */
+            min-height: -webkit-fill-available;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 30px 20px;
+            overflow: hidden;
+        }
+
+        .header {
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        .header h1 {
+            font-size: 1.4rem;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+            color: #fff;
+        }
+
+        .counter {
+            font-size: 0.9rem;
+            color: var(--text-sub);
+            background: rgba(255,255,255,0.08);
+            padding: 5px 14px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+
+        /* 卡片容器：解決 Safari 3D 穿透問題 */
+        .card-container {
+            width: 100%;
+            max-width: 340px;
+            height: 430px;
+            perspective: 1200px;
+            -webkit-perspective: 1200px;
+            margin: 20px 0;
+            z-index: 1;
+        }
+
+        .card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            -webkit-transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.2, 0.85, 0.32, 1.1);
+        }
+
+        /* 翻牌動作 */
+        .card.flipped {
+            transform: rotateY(180deg);
+            -webkit-transform: rotateY(180deg);
+        }
+
+        /* 牌面基礎設定（完美相容 Safari） */
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            /* 關鍵：Safari 必須同時加上帶有前綴的屬性，否則背部會穿透出來 */
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 24px;
+            padding: 26px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        /* 正面（牌背風格）*/
+        .card-front {
+            background-color: var(--card-bg);
+            background-image: radial-gradient(circle at 50% 50%, #2a2a2a 0%, #161616 100%);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .logo-mark {
+            font-size: 5rem;
+            opacity: 0.2;
+            animation: pulse 3s infinite ease-in-out;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.2; }
+            50% { transform: scale(1.06); opacity: 0.35; }
+        }
+
+        .card-front p {
+            color: var(--text-sub);
+            margin-top: 18px;
+            font-size: 0.95rem;
+            letter-spacing: 1px;
+        }
+
+        /* 反面（題目顯示區） */
+        .card-back {
+            background-color: var(--card-bg);
+            transform: rotateY(180deg);
+            -webkit-transform: rotateY(180deg);
+            justify-content: space-between;
+        }
+
+        .card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 12px;
+        }
+
+        .suit-badge {
+            font-size: 1.15rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .question-id {
+            font-size: 1.3rem;
+            font-weight: 800;
+            font-family: Menlo, Monaco, Consolas, monospace;
+        }
+
+        .card-middle {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 15px 0;
+        }
+
+        .focus-tag {
+            font-size: 0.8rem;
+            color: var(--text-sub);
+            margin-bottom: 12px;
+            font-style: italic;
+            letter-spacing: 0.5px;
+        }
+
+        .question-text {
+            font-size: 1.15rem;
+            line-height: 1.65;
+            font-weight: 500;
+            word-break: break-all;
+            letter-spacing: 0.5px;
+        }
+
+        .card-bottom {
+            font-size: 0.75rem;
+            color: var(--text-sub);
+            text-align: center;
+            border-top: 1px solid rgba(255,255,255,0.06);
+            padding-top: 12px;
+            letter-spacing: 1px;
+        }
+
+        /* 按鈕區：大尺寸避免 Safari 誤觸 */
+        .btn-container {
+            width: 100%;
+            max-width: 340px;
+            margin-bottom: 20px;
+        }
+
+        .draw-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #5961f9 0%, #ee9ae5 100%);
+            color: white;
+            border: none;
+            padding: 18px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 18px;
+            cursor: pointer;
+            box-shadow: 0 8px 25px rgba(89, 97, 249, 0.3);
+            transition: transform 0.1s;
+        }
+
+        /* 替代 :active 在 iOS Safari 上的不穩定表現 */
+        .draw-btn:active {
+            transform: scale(0.96);
+            filter: brightness(0.9);
+        }
+
+        .draw-btn:disabled {
+            background: #333333 !important;
+            color: #777777 !important;
+            box-shadow: none !important;
+            cursor: not-allowed;
+        }
+
+        /* 各花色專屬顏色定義 */
+        .color-spades { color: var(--spades); }
+        .color-hearts { color: var(--hearts); }
+        .color-diamonds { color: var(--diamonds); }
+        .color-clubs { color: var(--clubs); }
+        .color-joker { color: var(--joker); }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>營會檢討反思</h1>
+        <div class="counter" id="counter">已抽: 0 / 30</div>
+    </div>
+
+    <div class="card-container">
+        <div class="card" id="card">
+            <!-- 正面 -->
+            <div class="card-face card-front">
+                <div class="logo-mark">🦅</div>
+                <p>點擊下方按鈕開始抽題</p>
+            </div>
+            <!-- 反面 -->
+            <div class="card-face card-back" id="cardBack">
+                <div class="card-top">
+                    <div class="suit-badge" id="suitBadge">♠️ 黑桃</div>
+                    <div class="question-id" id="questionId">A</div>
+                </div>
+                <div class="card-middle">
+                    <div class="focus-tag" id="focusTag">焦點：專業營會管理與危機處理</div>
+                    <div class="question-text" id="questionText">正在預備反思題目...</div>
+                </div>
+                <div class="card-bottom">
+                    青年村 Staff Meeting 反思工具
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="btn-container">
+        <button class="draw-btn" id="drawBtn" onclick="drawQuestion()">抽取反思題目</button>
+    </div>
+
+    <script>
+        // 54 張題庫陣列
+        const questionsPool = [
+            // 黑桃
+            { suit: '♠️ 黑桃', colorClass: 'color-spades', focus: '焦點：專業營會管理與危機處理', id: 'A', text: '今天營會中哪個環節的時間管理最精準？有賴於團隊的什麼關鍵決策？' },
+            { suit: '♠️ 黑桃', colorClass: 'color-spades', focus: '焦點：專業營會管理與危機處理', id: '2', text: '今天有沒有出現任何安全隱患（物理環境或學員心理）？我們是如何發現並處理的？' },
+            { suit: '♠️ 黑桃', colorClass: 'color-spades', focus: '焦點：專業營會管理與危機處理', id: '3', text: '面對今天營會流程的變動（如天氣、延誤），我們的物資與場地協調有哪些做得好的地方？' },
+            { suit: '♠️ 黑桃', colorClass: 'color-spades', focus: '焦點：專業營會管理與危機處理', id: '4', text: '今天在哪個環節你發現自己或夥伴出現了「疲態」？我們如何互相補位以維持專業水準？' },
+            { suit: '♠️ 黑桃', colorClass: 'color-spades', focus: '焦點：專業營會管理與危機處理', id: '5', text: '觀察今天的營會節奏，哪個部分的動靜交替（High/Low Side）掌握得最好？為什麼？' },
+            { suit: '♠️ 黑桃', colorClass: 'color-spades', focus: '焦點：專業營會管理與危機處理', id: '6', text: '如果有機會重來，今天哪一個帶領或講解規則的環節，可以再精簡、流暢 20%？' },
+            { suit: '♠️ 黑桃', colorClass: 'color-spades', focus: '焦點：專業營會管理與危機處理', id: '7', text: '今天在處理學員的違規或秩序問題時，我們是否做到了「對事不對人」？有哪些細節可以優化？' },
+            { suit: '♠️ 黑桃', colorClass: 'color-spades', focus: '焦點：專業營會管理與危機處理', id: '8', text: '面對今天突發的「救火」狀況（如學員受傷、設備故障），團隊的通報與反應機制是否足夠迅速？' },
+            { suit: '♠️ 黑桃', colorClass: 'color-spades', focus: '焦點：專業營會管理與危機處理', id: '9', text: '今天的營會環境（如青年村的場地、整潔度）維護得如何？我們有引導學員建立「愛護公物/大自然」的意識嗎？' },
+            { suit: '♠️ 黑桃', colorClass: 'color-spades', focus: '焦點：專業營會管理與危機處理', id: '10', text: '評估今天整個導師團隊的執行力（1-10分），哪個部分的默契高得讓你驚訝？' },
+            { suit: '♠️ 黑桃', colorClass: 'color-spades', focus: '焦點：專業營會管理與危機處理', id: 'J', text: '【青年教練】作為青年教練，今天在協助營會行政或後勤時，你看到了哪些平常沒注意到的「隱形工作」？' },
+            { suit: '♠️ 黑桃', colorClass: 'color-spades', focus: '焦點：專業營會管理與危機處理', id: 'Q', text: '【資深教練】作為資深教練，今天你在維持營會的「高質素」與給予青年教練「容錯空間」之間，是如何平衡的？' },
+            { suit: '♠️ 黑桃', colorClass: 'color-spades', focus: '焦點：專業營會管理與危機處理', id: 'K', text: '【決策層】總結今天的營會大局，哪一個決定是「牽一髮動全身」的？這個決定的得與失是什麼？' },
+            
+            // 紅心
+            { suit: '♥️ 紅心', colorClass: 'color-hearts', focus: '焦點：臨在精神、仁愛、學員心理與團隊情感', id: 'A', text: '今天哪位夥伴（不論資深或青年）的表現最讓你感動或欣賞？（請當面看著對方表達致謝）' },
+            { suit: '♥️ 紅心', colorClass: 'color-hearts', focus: '焦點：臨在精神、仁愛、學員心理與團隊情感', id: '2', text: '今天你發現了哪位內向或邊緣學員的「閃光點」？你是如何透過回應去肯定他的？' },
+            { suit: '♥️ 紅心', colorClass: 'color-hearts', focus: '焦點：臨在精神、仁愛、學員心理與團隊情感', id: '3', text: '今天我們是否有實踐到鮑思高神父的「臨在精神」（在遊戲、用餐、休息時陪伴他們）？學員有感受到嗎？' },
+            { suit: '♥️ 紅心', colorClass: 'color-hearts', focus: '焦點：臨在精神、仁愛、學員心理與團隊情感', id: '4', text: '面對情緒低落或抗拒參與的學員，今天團隊採取了什麼溫暖的方法去動化（Motive）他們？' },
+            { suit: '♥️ 紅心', colorClass: 'color-hearts', focus: '焦點：臨在精神、仁愛、學員心理與團隊情感', id: '5', text: '今天的團隊氛圍中，有沒有哪一個瞬間讓你覺得「有這個團隊在，真好」？' },
+            { suit: '♥️ 紅心', colorClass: 'color-hearts', focus: '焦點：臨在精神、仁愛、學員心理與團隊情感', id: '6', text: '鮑思高神父強調「單是愛他們不足夠，還要讓他們知道自己被愛。」今天你有讓哪位學員感受到這份愛？' },
+            { suit: '♥️ 紅心', colorClass: 'color-hearts', focus: '焦點：臨在精神、仁愛、學員心理與團隊情感', id: '7', text: '今天團隊在給予學員回饋時，有沒有做到「先肯定，後修正」？學員的反應如何？' },
+            { suit: '♥️ 紅心', colorClass: 'color-hearts', focus: '焦點：臨在精神、仁愛、學員心理與團隊情感', id: '8', text: '觀察今天團隊的士氣，哪位成員可能需要額外的關心或支援？我們可以如何為他「充電」？' },
+            { suit: '♥️ 紅心', colorClass: 'color-hearts', focus: '焦點：臨在精神、仁愛、學員心理與團隊情感', id: '9', text: '今天營會中發生了什麼好笑或溫馨的趣事？這個笑聲對團隊或學員帶來了什麼轉變？' },
+            { suit: '♥️ 紅心', colorClass: 'color-hearts', focus: '焦點：臨在精神、仁愛、學員心理與團隊情感', id: '10', text: '今天我們有沒有因忙碌而忽略了團隊內部的「禮貌與尊重」？有哪些話我們應該對彼此說謝謝或對不起？' },
+            { suit: '♥️ 紅心', colorClass: 'color-hearts', focus: '焦點：臨在精神、仁愛、學員心理與團隊情感', id: 'J', text: '【青年教練】今天在面對學員的熱情或挑戰時，你是如何保持自己的熱誠與親和力的？' },
+            { suit: '♥️ 紅心', colorClass: 'color-hearts', focus: '焦點：臨在精神、仁愛、學員心理與團隊情感', id: 'Q', text: '【資深教練】今天你如何透過言傳身教，向青年教練示範什麼是「慈愛與嚴格並存」的導師形象？' },
+            { suit: '♥️ 紅心', colorClass: 'color-hearts', focus: '焦點：臨在精神、仁愛、學員心理與團隊情感', id: 'K', text: '【核心層】今天的營會如何實踐了青年村的「核心價值」（如喜樂、共融、生命教育）？' },
+
+            // 方塊
+            { suit: '♦️ 方塊', colorClass: 'color-diamonds', focus: '焦點：自我反思、青年培育與跨世代傳承', id: 'A', text: '今天最讓你感到有成就感（Sense of Value）的是哪一刻？為什麼它對你重要？' },
+            { suit: '♦️ 方塊', colorClass: 'color-diamonds', focus: '焦點：自我反思、青年培育與跨世代傳承', id: '2', text: '今天在帶領營會時，你發現自己在哪一個專業技能（如口才、控場、哨音）上有了進步？' },
+            { suit: '♦️ 方塊', colorClass: 'color-diamonds', focus: '焦點：自我反思、青年培育與跨世代傳承', id: '3', text: '面對自己的不足，今天哪一個時刻讓你覺得最挑戰、最想逃避？你最後是如何面對的？' },
+            { suit: '♦️ 方塊', colorClass: 'color-diamonds', focus: '焦點：自我反思、青年培育與跨世代傳承', id: '4', text: '今天有沒有從學員（青少年）身上學到任何新事物或新觀點？它如何啟發了你？' },
+            { suit: '♦️ 方塊', colorClass: 'color-diamonds', focus: '焦點：自我反思、青年培育與跨世代傳承', id: '5', text: '【青年教練】今天在帶領時遇到了什麼盲點？哪位資深教練的舉動或提點讓你瞬間開竅？' },
+            { suit: '♦️ 方塊', colorClass: 'color-diamonds', focus: '焦點：自我反思、青年培育與跨世代傳承', id: '6', text: '【資深教練】今天你如何創造空間，讓青年教練走到幕前擔任主角？你的心情如何？' },
+            { suit: '♦️ 方塊', colorClass: 'color-diamonds', focus: '焦點：自我反思、青年培育與跨世代傳承', id: '7', text: '今天的哪一個經歷，打破了你過往對帶營、對青少年或對自己設計的活動的「既定刻板印象」？' },
+            { suit: '♦️ 方塊', colorClass: 'color-diamonds', focus: '焦點：自我反思、青年培育與跨世代傳承', id: '8', text: '在今天的合作中，你覺得「資深教練的經驗」與「青年教練的活力」是如何完美結合的？' },
+            { suit: '♦️ 方塊', colorClass: 'color-diamonds', focus: '焦點：自我反思、青年培育與跨世代傳承', id: '9', text: '如果要為今天的自己寫一句「導師金句」（用作自我勉勵），那會是什麼？' },
+            { suit: '♦️ 方塊', colorClass: 'color-diamonds', focus: '焦點：自我反思、青年培育與跨世代傳承', id: '10', text: '面對未來幾天的營會（或未來的教練生涯），今天積累的什麼經驗是用作自我勉勵的「寶藏」？' },
+            { suit: '♦️ 方塊', colorClass: 'color-diamonds', focus: '焦點：自我反思、青年培育與跨世代傳承', id: 'J', text: '【青年教練】如果能對三年後的自己說一句話，結合今天的營會體驗，你會想對未來的自己說什麼？' },
+            { suit: '♦️ 方塊', colorClass: 'color-diamonds', focus: '焦點：自我反思、青年培育與跨世代傳承', id: 'Q', text: '【資深教練】看到今天青年教練的成長或努力，有讓你聯想到自己剛加入青年村時的青澀與熱血嗎？分享一個感悟。' },
+            { suit: '♦️ 方塊', colorClass: 'color-diamonds', focus: '焦點：自我反思、青年培育與跨世代傳承', id: 'K', text: '【傳承核心】我們今天的團隊協作，有成功建立起「兄長/姊長（Mentor）」的傳承文化嗎？有哪些制度或習慣值得延續？' },
+
+            // 梅花
+            { suit: '♣️ 梅花', colorClass: 'color-clubs', focus: '焦點：活動優化、解難與引導反思（Debriefing）', id: 'A', text: '如果要為今天的營會總結一個「關鍵詞（Keyword）」，那會是什麼？為什麼？' },
+            { suit: '♣️ 梅花', colorClass: 'color-clubs', focus: '焦點：活動優化、解難與引導反思（Debriefing）', id: '2', text: '今天在帶領小組討論（Debriefing）時，學員的回應有達到預期嗎？你拋出的哪個提問最有效？' },
+            { suit: '♣️ 梅花', colorClass: 'color-clubs', focus: '焦點：活動優化、解難與引導反思（Debriefing', id: '3', text: '哪個活動或遊戲今天的效果不如預期？問題出在帶領技巧、規則說明，還是學員的狀態不對？' },
+            { suit: '♣️ 梅花', colorClass: 'color-clubs', focus: '焦點：活動優化、解難與引導反思（Debriefing', id: '4', text: '今天在解說（Briefing）時，我們是否成功引發了學員的動機與好奇心？使用了什麼具體方法？' },
+            { suit: '♣️ 梅花', colorClass: 'color-clubs', focus: '焦點：活動優化、解難與引導反思（Debriefing', id: '5', text: '面對「答非所問」或「敷衍回答」的學員，今天我們採用了什麼引導（Facilitation）技巧化解？' },
+            { suit: '♣️ 梅花', colorClass: 'color-clubs', focus: '焦點：活動優化、解難與引導反思（Debriefing', id: '6', text: '今天在遊戲設計或流程中，有沒有哪個環節是我們「為了做而做」，卻失去了原本教育意義的？' },
+            { suit: '♣️ 梅花', colorClass: 'color-clubs', focus: '焦點：活動優化、解難與引導反思（Debriefing', id: '7', text: '今天的活動中，學員之間的衝突或競爭是否轉化成了正面學習的機會？導師是如何引導的？' },
+            { suit: '♣️ 梅花', colorClass: 'color-clubs', focus: '焦點：活動優化、解難與引導反思（Debriefing', id: '8', text: '如果要為明天同一個活動加入一個「瘋狂或創新」的元素（在安全範圍內），你會想改動什麼？' },
+            { suit: '♣️ 梅花', colorClass: 'color-clubs', focus: '焦點：活動優化、解難與引導反思（Debriefing', id: '9', text: '今天在引導反思時，我們有沒有給予學員足夠的「留白/思考時間」，還是導師講得太多了？' },
+            { suit: '♣️ 梅花', colorClass: 'color-clubs', focus: '焦點：活動優化、解難與引導反思（Debriefing', id: '10', text: '評估今天的「體驗式學習」成效：學員是否有將遊戲中的體驗，成功連結到他們的日常生活中？' },
+            { suit: '♣️ 梅花', colorClass: 'color-clubs', focus: '焦點：活動優化、解難與引導反思（Debriefing', id: 'J', text: '【青年教練】今天在設計或優化活動時，你有沒有大膽提出自己的新想法？結果如何？' },
+            { suit: '♣️ 梅花', colorClass: 'color-clubs', focus: '焦點：活動優化、解難與引導反思（Debriefing', id: 'Q', text: '【資深教練】今天在引導高難度的小組（如極度反叛或完全不合作的小組）時，你運用了什麼高級的引導心法？' },
+            { suit: '♣️ 梅花', colorClass: 'color-clubs', focus: '焦點：活動優化、解難與引導反思（Debriefing', id: 'K', text: '【創新突破】為了應對現在新一代青少年的特質，我們的營會設計與帶領手法，今天展現了什麼「與時並進」的突破？' },
+
+            // Joker 牌
+            { suit: '🃏 大丑 (彩色)', colorClass: 'color-joker', focus: '特別活動：【有難同當 · 智慧傳承】', id: 'Joker', text: '抽出這張牌的人，可以指定在場的一位資深教練和一位青年教練，請他們分享各自在導師生涯中「最經典、最慘烈的一次帶營失敗經驗」，以及當時是如何走出來、從中學到什麼的。' },
+            { suit: '🃏 小丑 (黑白)', colorClass: 'color-joker', focus: '特別活動：【角色互換 · 破冰共融】', id: 'Joker', text: '抽出這張牌的人，必須指定一位青年教練來模仿某位資深教練的「帶領招牌動作/口頭禪」；或者指定一位資深教練，用現在澳門青少年的「流行語/網絡潮語（Slang）」來總結今天營會的進度。' }
+        ];
+
+        let historyIndices = []; 
+        const maxDraws = 30;
+
+        function drawQuestion() {
+            if (historyIndices.length >= maxDraws) {
+                alert("已完成 30 次檢討抽題！");
+                document.getElementById('drawBtn').disabled = true;
+                return;
+            }
+
+            const cardElement = document.getElementById('card');
+            const drawBtn = document.getElementById('drawBtn');
+
+            drawBtn.disabled = true;
+
+            if (cardElement.classList.contains('flipped')) {
+                cardElement.classList.remove('flipped');
+                setTimeout(pickAndFlip, 350); // 為 Safari 翻轉預留足夠硬體渲染時間
+            } else {
+                pickAndFlip();
+            }
+        }
+
+        function pickAndFlip() {
+            let randomIndex;
+            
+            // 嚴格非重複隨機抽樣
+            do {
+                randomIndex = Math.floor(Math.random() * questionsPool.length);
+            } while (historyIndices.includes(randomIndex));
+
+            historyIndices.push(randomIndex);
+
+            const q = questionsPool[randomIndex];
+
+            const suitBadge = document.getElementById('suitBadge');
+            const questionId = document.getElementById('questionId');
+            const focusTag = document.getElementById('focusTag');
+            const questionText = document.getElementById('questionText');
+
+            suitBadge.className = 'suit-badge ' + q.colorClass;
+            questionId.className = 'question-id ' + q.colorClass;
+
+            suitBadge.innerText = q.suit;
+            questionId.innerText = q.id;
+            focusTag.innerText = q.focus;
+            questionText.innerText = q.text;
+
+            document.getElementById('counter').innerText = `已抽: ${historyIndices.length} / ${maxDraws}`;
+
+            // Safari 最佳非同步動畫處理
+            window.requestAnimationFrame(() => {
+                setTimeout(() => {
+                    document.getElementById('card').classList.add('flipped');
+                    document.getElementById('drawBtn').disabled = false;
+                }, 100);
+            });
+        }
+    </script>
+</body>
+</html>
